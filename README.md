@@ -1,5 +1,9 @@
 # lumixcopy v0.1.3
 
+![lumixcopy](https://github.com/wgx/lumixcopy/blob/08526ed16dfbc730ea4826d3017bdd5b2bb2f769/internal/lumixcopy.jpg)
+
+## [Download the Windows .exe Here: /releases](https://github.com/wgx/lumixcopy/releases)
+
 A standalone Windows x64 command for copying Panasonic DC-G100D originals over trusted home Wi-Fi. Both RAW and JPEG originals are selected by default, including pairs. No video, conversion, thumbnail cache, indexing database or remote upload.
 
 ## Camera setup for home Wi-Fi
