@@ -1,0 +1,15 @@
+# Build products and test coverage
+*.exe
+*.zip
+*.test
+*.out
+
+# Local camera data and unfinished copies
+*.[Rr][Ww]2
+*.[Rr][Aa][Ww]
+*.[Jj][Pp][Gg]
+*.[Jj][Pp][Ee][Gg]
+*.partial
+/DCIM/
+/work/
+.env
