@@ -27,7 +27,7 @@ func run() int {
 		flag.PrintDefaults()
 	}
 	flag.Parse()
-	fmt.Println("lumixcopy v0.1.1")
+	fmt.Println("lumixcopy v0.1.2")
 	if *version {
 		return 0
 	}
@@ -124,7 +124,7 @@ func inventory(root *os.Root) (map[string][]localFile, error) {
 }
 
 type source interface {
-	Download(context.Context, camera.Original, *os.Root) (int64, error)
+	Download(context.Context, camera.Original, *os.Root, camera.Progress) (int64, error)
 }
 
 func copyFiles(ctx context.Context, c source, files []camera.Original, dest string, dry bool, conflicts int, start time.Time) int {
@@ -173,6 +173,7 @@ func copyFiles(ctx context.Context, c source, files []camera.Original, dest stri
 		}
 		defer root.Close()
 	}
+	meter := newProgress(os.Stdout, todo, planned)
 	attempted, consecutive := 0, 0
 	accessLost := false
 	for i, o := range todo {
@@ -180,21 +181,22 @@ func copyFiles(ctx context.Context, c source, files []camera.Original, dest stri
 			failed++
 			break
 		}
-		fmt.Printf("[%d/%d] %s  ", i+1, len(todo), o.Path())
+		label := fmt.Sprintf("[%d/%d] %s", i+1, len(todo), o.Path())
 		if dry {
-			fmt.Println("would copy")
+			fmt.Println(label, "would copy")
 			continue
 		}
 		attempted++
-		n, e := c.Download(ctx, o, root)
+		meter.label = label
+		n, e := c.Download(ctx, o, root, meter.callback())
 		if errors.Is(e, fs.ErrExist) {
 			conflicts++
-			fmt.Println("conflict")
+			fmt.Println(label, "conflict")
 			continue
 		}
 		if e != nil {
 			failed++
-			fmt.Println("failed:", e)
+			fmt.Println(label, "failed:", e)
 			consecutive++
 			accessLost = errors.Is(e, camera.ErrAccess)
 			if ctx.Err() != nil || accessLost || consecutive >= 3 {
@@ -205,7 +207,7 @@ func copyFiles(ctx context.Context, c source, files []camera.Original, dest stri
 		consecutive = 0
 		done++
 		bytes += n
-		fmt.Printf("%d bytes OK\n", n)
+		fmt.Printf("%s  %d bytes OK\n", meter.complete(n), n)
 	}
 	fmt.Printf("Transferred: %d (%d bytes)  Skipped: %d  Conflicts: %d  Errors: %d  Elapsed: %s\n", done, bytes, skipped, conflicts, failed, time.Since(start).Round(time.Second))
 	if !dry && attempted < len(todo) {

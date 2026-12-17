@@ -75,7 +75,7 @@ func TestAtomic(t *testing.T) {
 	})}}
 	for _, failure = range []error{context.DeadlineExceeded, io.ErrUnexpectedEOF, nil} {
 		body = good[:42]
-		if _, e = c.fetch(context.Background(), o, root); e == nil {
+		if _, e = c.fetch(context.Background(), o, root, nil); e == nil {
 			t.Fatal("accepted partial")
 		}
 		if _, e = root.Stat(o.Path()); !os.IsNotExist(e) {
@@ -83,10 +83,10 @@ func TestAtomic(t *testing.T) {
 		}
 	}
 	body = good
-	if _, e = c.fetch(context.Background(), o, root); e != nil {
+	if _, e = c.fetch(context.Background(), o, root, nil); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = c.fetch(context.Background(), o, root); !errors.Is(e, os.ErrExist) {
+	if _, e = c.fetch(context.Background(), o, root, nil); !errors.Is(e, os.ErrExist) {
 		t.Fatal("no conflict", e)
 	}
 	data, e := root.ReadFile(o.Path())

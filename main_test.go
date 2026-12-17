@@ -15,7 +15,7 @@ type fake struct {
 	err   error
 }
 
-func (f *fake) Download(ctx context.Context, o camera.Original, r *os.Root) (int64, error) {
+func (f *fake) Download(ctx context.Context, o camera.Original, r *os.Root, report camera.Progress) (int64, error) {
 	f.calls++
 	if f.err != nil {
 		return 0, f.err

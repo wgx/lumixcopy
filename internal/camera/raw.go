@@ -19,7 +19,7 @@ func (o Original) Path() string { return filepath.Join("DCIM", o.Name[1:4]+"_PAN
 
 const maxSize = 128 << 20
 
-func (c *Client) Download(ctx context.Context, o Original, root *os.Root) (int64, error) {
+func (c *Client) Download(ctx context.Context, o Original, root *os.Root, report Progress) (int64, error) {
 	if o.Size < 0 || o.Size > maxSize {
 		return 0, fmt.Errorf("invalid size %d", o.Size)
 	}
@@ -43,7 +43,7 @@ func (c *Client) Download(ctx context.Context, o Original, root *os.Root) (int64
 			continue
 		}
 		var n int64
-		n, last = c.fetch(ctx, o, root)
+		n, last = c.fetch(ctx, o, root, report)
 		if errors.Is(last, errForbidden) {
 			if attempt > 0 {
 				return 0, fmt.Errorf("%w: download still forbidden after renewal (HTTP 403)", ErrAccess)
@@ -60,7 +60,7 @@ func (c *Client) Download(ctx context.Context, o Original, root *os.Root) (int64
 	}
 	return 0, last
 }
-func (c *Client) fetch(ctx context.Context, o Original, root *os.Root) (int64, error) {
+func (c *Client) fetch(ctx context.Context, o Original, root *os.Root, report Progress) (int64, error) {
 	hc := *c.http
 	hc.Timeout = 2 * time.Minute
 	req, err := http.NewRequestWithContext(ctx, "GET", o.URL, nil)
@@ -93,7 +93,13 @@ func (c *Client) fetch(ctx context.Context, o Original, root *os.Root) (int64, e
 	}
 	defer root.Remove(tmp)
 	defer f.Close()
-	n, err := io.Copy(f, io.LimitReader(resp.Body, size+1))
+	var dest io.Writer = f
+	if report != nil {
+		report(0, size)
+		defer report(0, 0)
+		dest = &progressWriter{out: f, total: size, report: report}
+	}
+	n, err := io.Copy(dest, io.LimitReader(resp.Body, size+1))
 	if err != nil {
 		return 0, fmt.Errorf("after %d bytes: %w", n, err)
 	}
@@ -189,4 +195,21 @@ func verifyRW2(f io.ReaderAt, size int64) error {
 		return fmt.Errorf("invalid G100D sensor data or metadata")
 	}
 	return nil
+}
+
+// Progress receives absolute bytes written for this attempt. A zero total
+// tells the caller to clear the temporary display before retry or completion.
+type Progress func(written, total int64)
+
+type progressWriter struct {
+	out            io.Writer
+	written, total int64
+	report         Progress
+}
+
+func (w *progressWriter) Write(p []byte) (int, error) {
+	n, err := w.out.Write(p)
+	w.written += int64(n)
+	w.report(w.written, w.total)
+	return n, err
 }

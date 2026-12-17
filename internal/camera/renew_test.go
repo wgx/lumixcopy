@@ -123,8 +123,23 @@ func TestNineShots(t *testing.T) {
 		t.Fatal(issues, err)
 	}
 	for _, o := range files {
-		if _, err := c.Download(ctx, o, root); err != nil {
+		var last int64
+		cleared := false
+		report := func(n, size int64) {
+			if size == 0 {
+				cleared = true
+				return
+			}
+			if n < last || size != o.Size || n > size {
+				t.Fatalf("bad progress %d/%d", n, size)
+			}
+			last = n
+		}
+		if _, err := c.Download(ctx, o, root, report); err != nil {
 			t.Fatal(o.Name, err)
+		}
+		if !cleared || last != o.Size {
+			t.Fatal("missing progress", last, cleared)
 		}
 	}
 	if downloads != 9 || grants != 5 {

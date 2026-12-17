@@ -1,14 +1,18 @@
-# lumixcopy v0.1.1
+# lumixcopy v0.1.2
 
 A standalone Windows x64 command for copying Panasonic DC-G100D originals over trusted home Wi-Fi. Both RAW and JPEG originals are selected by default, including pairs. No video, conversion, thumbnail cache, indexing database or remote upload.
 
-## Connect the camera
+## Camera setup for home Wi-Fi
 
-1. Close LUMIX Sync. Insert the card and turn the camera on.
-2. Press MENU/SET → Setup (spanner) → Wi-Fi → Wi-Fi Function → New Connection → Remote Shooting & View.
-3. Press DISP. → Via Network → MENU/SET → From List. Choose the same home network as the PC and enter credentials on the camera. A previously selected network may reconnect automatically.
-4. While the camera waits for a smartphone, run the command below from the executable's folder. Approve only lumixcopy if asked.
-5. Leave the camera on until the summary. The client closes HTTP connections and discards its session ID. End Wi-Fi on the camera if still active.
+> **Choose Remote Shooting & View.** Skip **Send Images Stored in the Camera**, even when copying existing photos. That option asks the camera to send images to another device. lumixcopy uses the smartphone connection to browse the card and request originals.
+
+1. Connect the PC to your home network. Close LUMIX Sync on your phone, insert the SD card and switch the G100D on.
+2. Press **MENU/SET** and open **Setup** (spanner) → **Wi-Fi** → **Wi-Fi Function** → **New Connection**.
+3. Select **Remote Shooting & View** and press **MENU/SET**.
+4. On the smartphone connection screen press **DISP.** Select **Via Network** and press **MENU/SET**.
+5. Choose **From List**, select your home Wi-Fi and enter the password on the camera. It may reconnect automatically on later visits.
+6. Leave the camera waiting for a smartphone. Keep your phone app closed. From the folder containing the executable, run **.\lumixcopy.exe --list** in PowerShell. Approve only **lumixcopy** if the camera prompts you.
+7. Check the listing, then run the dry run and copy commands below. Leave the camera on until the summary. End Wi-Fi on the camera if it remains active.
 
 Home Wi-Fi was tested. Menu labels follow [Panasonic pp. 382–386 and 415–417](https://help.na.panasonic.com/wp-content/uploads/2025/04/DCG100D_OperatingInstructions_ENG.pdf#page=386). For a direct connection, manually join the SSID on the camera's smartphone screen from Windows instead. Direct mode has not been tested.
 
@@ -25,7 +29,23 @@ Home Wi-Fi was tested. Menu labels follow [Panasonic pp. 382–386 and 415–417
 .\lumixcopy.exe --help
 ~~~
 
-Put options before the destination. Use the parent of DCIM on a local NTFS volume. Replace the example IP with the current private camera address. Discovery uses SSDP on UDP 1900. Manual mode expects /Lumix/Server0/ddd on TCP 60606. Camera control and original downloads use TCP 80 and 50001. The program does not change the firewall or Wi-Fi configuration. If the camera reports connection failure, reconnect and retry. Avoid simultaneous phone sessions. Camera traffic is unencrypted.
+Put options before the destination. Use the parent of DCIM on a local NTFS volume.
+
+## Finding the camera
+
+**DHCP can change the camera address between runs.** Without `--camera`, lumixcopy searches afresh for four seconds using SSDP multicast (239.255.255.250, UDP port 1900). It checks that each advertised address matches the responding device. When one candidate is found, lumixcopy reads the device description and verifies the DC-G100D model before requesting access. No fixed address or DHCP reservation is needed.
+
+If no camera appears, check the camera mode above and make sure both devices can communicate on the same local network. Guest Wi-Fi or multicast filtering may block discovery. If discovery fails or several cameras respond, use `--camera` with the current private IPv4 address from your router. This skips discovery. Update the address if it changes, or omit the option. If the address changes mid-copy, reconnect and rerun the command to resume.
+
+Manual mode expects /Lumix/Server0/ddd on TCP 60606. Camera control and original downloads use TCP 80 and 50001. The program does not change the firewall or Wi-Fi configuration. Camera traffic is unencrypted.
+
+## Reading progress
+
+~~~text
+[3/7] DCIM\103_PANA\P1030413.RW2  File  62%  Overall  41%
+~~~
+
+In a terminal the current line updates up to ten times a second. **File** tracks the current attempt. **Overall** counts bytes across the new files in this run, excluding skipped files and known conflicts. If any planned size is missing, each file has equal weight. Retrying resets that file’s contribution. Only verified, saved files reach 100%. Redirected output keeps one result per image without intermediate updates. Dry runs list planned copies without downloading.
 
 ## How copying works
 
