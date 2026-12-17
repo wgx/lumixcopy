@@ -27,9 +27,17 @@ Home Wi-Fi was tested. Menu labels follow [Panasonic pp. 382–386 and 415–417
 ~~~powershell
 .\lumixcopy.exe --list
 .\lumixcopy.exe --dry-run "D:\Photography\Lumix"
+
+# This is the only command you need for regular re-sync:
 .\lumixcopy.exe "D:\Photography\Lumix"
+
+# get RAW only
 .\lumixcopy.exe --raw-only "D:\Photography\Lumix"
+
+# get JPEG only
 .\lumixcopy.exe --jpeg-only "D:\Photography\Lumix"
+
+# tell lumixcopy the IP of your camera if autodiscovery fails
 .\lumixcopy.exe --camera 192.168.1.113 --verbose --list
 .\lumixcopy.exe --version
 .\lumixcopy.exe --help
