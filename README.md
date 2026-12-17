@@ -1,3 +1,5 @@
+# ⚠️ No Warranty: this is experimental and no claims are made about it's suitability or safety. If this mangles your photos, there is no recourse.
+
 # lumixcopy v0.1.3
 
 ![lumixcopy](https://github.com/wgx/lumixcopy/blob/08526ed16dfbc730ea4826d3017bdd5b2bb2f769/internal/lumixcopy.jpg)
