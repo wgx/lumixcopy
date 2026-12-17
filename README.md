@@ -1,4 +1,4 @@
-# ⚠️ No Warranty: this is experimental and no claims are made about it's suitability or safety. If this mangles your photos, there is no recourse.
+# ⚠️ No Warranty: this is experimental and no claims are made about its suitability or safety. If this mangles your photos, there is no recourse.
 
 # lumixcopy v0.1.3
 
