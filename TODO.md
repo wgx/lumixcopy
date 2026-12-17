@@ -10,6 +10,6 @@
 - [x] Build Windows amd64 executable and include source, tests, documentation and notices.
 - [ ] Compare the SHA-256 hashes of the Wi-Fi sample and a direct SD copy and verify the actual folder and prefix.
 - [x] Copy JPEG-only CAM_ORG and RAW files on hardware, verify a full JPEG decode and skip both on the second pass.
-- [ ] Confirm paired JPEG and RAW originals from the same exposure on hardware.
+- [x] Confirm the paired resource profiles and verify original companion JPEG transfer on hardware.
 - [ ] Verify complete multi-page copy, physical disconnect recovery and camera-side session expiry.
 - [ ] Check direct access-point mode and a non-default folder configuration.

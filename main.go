@@ -27,7 +27,7 @@ func run() int {
 		flag.PrintDefaults()
 	}
 	flag.Parse()
-	fmt.Println("lumixcopy v0.1.2")
+	fmt.Println("lumixcopy v0.1.3")
 	if *version {
 		return 0
 	}

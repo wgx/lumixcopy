@@ -23,8 +23,9 @@ func (c *Client) originals(it didlItem, index int) ([]Original, error) {
 		base := "http://" + c.ip + ":50001"
 		path := strings.TrimPrefix(strings.TrimSpace(r.URL), base)
 		p := strings.ToUpper(r.Protocol)
-		raw := strings.Contains(p, "PANASONIC.COM_PN=CAM_RAW")
-		jpg := strings.Contains(p, "IMAGE/JPEG")
+		profile := panasonicProfile(p)
+		raw := profile == "CAM_RAW"
+		jpg := strings.Contains(p, "IMAGE/JPEG") || profile == "CAM_RAW_JPG"
 		if !raw && !jpg {
 			if strings.HasSuffix(strings.ToUpper(path), ".RAW") || strings.HasSuffix(strings.ToUpper(path), ".RW2") {
 				return nil, fmt.Errorf("unrecognised RAW profile on %q", it.Title)
@@ -43,7 +44,7 @@ func (c *Client) originals(it didlItem, index int) ([]Original, error) {
 		switch {
 		case raw && !jpg && (path == expected+".RAW" || path == expected+".RW2"):
 			ext = ".RW2"
-		case jpg && strings.Contains(p, "PANASONIC.COM_PN=CAM_ORG") && !raw && path == expected+".JPG" && !strings.Contains(p, "JPEG_TN") && !strings.Contains(p, "CAM_TN") && !strings.Contains(p, "LRGTN") && !strings.Contains(p, "JPEG_MED") && !strings.Contains(p, "DLNA.ORG_CI=1"):
+		case jpg && (profile == "CAM_ORG" || profile == "CAM_RAW_JPG") && !raw && path == expected+".JPG" && !strings.Contains(p, "JPEG_TN") && !strings.Contains(p, "CAM_TN") && !strings.Contains(p, "LRGTN") && !strings.Contains(p, "JPEG_MED") && !strings.Contains(p, "DLNA.ORG_CI=1"):
 		default:
 			return nil, fmt.Errorf("unrecognised representation for %q", it.Title)
 		}
@@ -109,4 +110,15 @@ func (c *Client) refresh(ctx context.Context, o Original) error {
 		}
 	}
 	return fmt.Errorf("camera listing changed for %s", o.Name)
+}
+
+// Paired JPEGs use application/octet-stream with CAM_RAW_JPG on the
+// G100D. A substring match for CAM_RAW would misclassify them as RAW.
+func panasonicProfile(protocol string) string {
+	for _, param := range strings.FieldsFunc(protocol, func(r rune) bool { return r == ':' || r == ';' }) {
+		if name, ok := strings.CutPrefix(strings.TrimSpace(param), "PANASONIC.COM_PN="); ok {
+			return name
+		}
+	}
+	return ""
 }

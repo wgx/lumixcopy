@@ -130,3 +130,36 @@ func TestJPEGTrailer(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestG100DPair(t *testing.T) {
+	c := Client{ip: "192.168.1.2"}
+	const blob = "http-get:*:application/octet-stream;PANASONIC.COM_PN="
+	it := didlItem{ID: "01030434", Title: "103-0434", Res: []didlRes{
+		{URL: "http://192.168.1.2:50001/DO01030434.JPG", Size: 8375296, Protocol: blob + "CAM_RAW_JPG"},
+		{URL: "http://192.168.1.2:50001/DO01030434.RW2", Size: 24185344, Protocol: blob + "CAM_RAW"},
+		{URL: "/DT01030434.JPG", Protocol: "http-get:*:image/jpeg:DLNA.ORG_PN=JPEG_TN;PANASONIC.COM_PN=CAM_TN"},
+		{URL: "/DL01030434.JPG", Protocol: "http-get:*:image/jpeg:DLNA.ORG_PN=JPEG_MED;PANASONIC.COM_PN=CAM_LRGTN"},
+	}}
+	for range 2 {
+		files, e := c.originals(it, 9)
+		if e != nil || len(files) != 2 {
+			t.Fatal(files, e)
+		}
+		for i, f := range files {
+			if f.Name != "P1030434"+it.Res[i].URL[len(it.Res[i].URL)-4:] || f.Size != it.Res[i].Size || f.URL != it.Res[i].URL {
+				t.Fatal(f)
+			}
+		}
+		it.Res[0], it.Res[1] = it.Res[1], it.Res[0]
+	}
+	it.Res[0].Protocol = blob + "CAM_RAW_JPG_PREVIEW"
+	files, e := c.originals(it, 9)
+	if e != nil || len(files) != 1 || files[0].Name != "P1030434.RW2" {
+		t.Fatal(files, e)
+	}
+	it.Res[0].Protocol = blob + "CAM_RAW_JPG"
+	it.Res[0].URL = "/DO01030435.JPG"
+	if _, e = c.originals(it, 9); e == nil {
+		t.Fatal("mismatched companion ID")
+	}
+}
