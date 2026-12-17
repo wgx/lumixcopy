@@ -4,10 +4,12 @@ package camera
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -44,8 +46,40 @@ func (c *Client) playback(ctx context.Context) error {
 	}
 }
 
-// browse reads one page of the card's content directory.
+var errForbidden = errors.New("camera refused access (HTTP 403)")
+var ErrAccess = errors.New("camera access lost")
+
+// A G100D can exhaust the Browse grant after several successful transfers.
+// Renew once, without replaying the previous session ID, then retry the same page.
+func (c *Client) renew(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "Renewing camera access. Approve lumixcopy if prompted.")
+	if err := c.Pair(ctx); err != nil {
+		return fmt.Errorf("%w: %w", ErrAccess, err)
+	}
+	if err := c.playback(ctx); err != nil {
+		return fmt.Errorf("%w: %w", ErrAccess, err)
+	}
+	return nil
+}
 func (c *Client) browse(ctx context.Context, start, count int) ([]didlItem, int, error) {
+	items, total, err := c.browseOnce(ctx, start, count)
+	if !errors.Is(err, errForbidden) {
+		return items, total, err
+	}
+	if err = c.renew(ctx); err != nil {
+		return nil, 0, err
+	}
+	items, total, err = c.browseOnce(ctx, start, count)
+	if errors.Is(err, errForbidden) {
+		return nil, 0, fmt.Errorf("%w: listing still forbidden after renewal (HTTP 403)", ErrAccess)
+	}
+	return items, total, err
+}
+
+func (c *Client) browseOnce(ctx context.Context, start, count int) ([]didlItem, int, error) {
 	body := fmt.Sprintf(browseEnvelope, "*", start, count, "")
 	// Both reference clients hardcode this path on the UPnP port, and it is
 	// the one the camera answered.
@@ -67,13 +101,12 @@ func (c *Client) browse(ctx context.Context, start, count int) ([]didlItem, int,
 	if err != nil {
 		return nil, 0, err
 	}
-	if resp.StatusCode != http.StatusOK {
-		// The camera explains itself in the body, and without it a 500 is
-		// impossible to tell from a bad URL or a bad session.
-		return nil, 0, fmt.Errorf("the camera answered %s listing the card: %s",
-			resp.Status, http.StatusText(resp.StatusCode))
+	if resp.StatusCode == http.StatusForbidden {
+		return nil, 0, errForbidden
 	}
-
+	if resp.StatusCode != http.StatusOK {
+		return nil, 0, fmt.Errorf("listing the card: %s", resp.Status)
+	}
 	var env struct {
 		Body struct {
 			Browse struct {

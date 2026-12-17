@@ -1,4 +1,4 @@
-# lumixcopy v0.1.0
+# lumixcopy v0.1.1
 
 A standalone Windows x64 command for copying Panasonic DC-G100D originals over trusted home Wi-Fi. Both RAW and JPEG originals are selected by default, including pairs. No video, conversion, thumbnail cache, indexing database or remote upload.
 
@@ -32,7 +32,7 @@ Put options before the destination. Use the parent of DCIM on a local NTFS volum
 - The camera supplies virtual names. Title 103-0393 and matching ID 01030393 map to DCIM/103_PANA/P1030393.RW2 or .JPG. This agreed convention assumes standard numbering. The actual card folder and prefix have not been independently verified. Custom or ambiguous titles are flagged.
 - A recursive scan matches case-insensitive filenames anywhere under the destination, treating JPEG and JPG as equivalent. One matching size skips without a photo request. Multiple matches, unknown existing-file identity and size differences cause conflicts. Identical names and sizes cannot detect every card reset. Use separate destinations for different cards or numbering resets if needed.
 - A fresh Browse checks each missing resource before a sequential transfer. Downloads require a reported size or HTTP Content-Length. A new random .partial is streamed, flushed and checked. RW2 checks include Panasonic and model tags, sensor dimensions and the raw data offset. JPEG checks require a DO original, CAM_ORG, plausible dimensions and a full decode. Bytes after the end marker are preserved. No pixels or EXIF are rewritten. Capture times without an offset use local PC time.
-- NTFS hard-link creation atomically publishes the complete file without replacement. Only the temporary link created by this run is removed. A crash can leave an ignored .partial. Run again to retry missing files. Ctrl+C cancels. Transfers have a two-minute timeout per attempt and at most one retry. After three failures the run stops.
+- NTFS hard-link creation atomically publishes the complete file without replacement. Only the temporary link created by this run is removed. A crash can leave an ignored .partial. Run again to retry missing files. Ctrl+C cancels. Transfers have a two-minute timeout per attempt and at most one retry. A 403 triggers a fresh access request and playback setup before retrying the same listing or file. Approve lumixcopy again if prompted. If renewal fails, the run stops with code 3. Three consecutive transfer failures also stop the run. The summary identifies any remaining unattempted files.
 - No photographs are deleted from either source or destination. Keep the card until you have independently checked your backup.
 
 ## Exit status

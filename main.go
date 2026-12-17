@@ -27,7 +27,7 @@ func run() int {
 		flag.PrintDefaults()
 	}
 	flag.Parse()
-	fmt.Println("lumixcopy v0.1.0")
+	fmt.Println("lumixcopy v0.1.1")
 	if *version {
 		return 0
 	}
@@ -52,6 +52,9 @@ func run() int {
 		return fail(3, err)
 	}
 	all, issues, err := c.List(ctx, *verbose)
+	if errors.Is(err, camera.ErrAccess) {
+		return fail(3, err)
+	}
 	if err != nil {
 		return fail(1, err)
 	}
@@ -170,6 +173,8 @@ func copyFiles(ctx context.Context, c source, files []camera.Original, dest stri
 		}
 		defer root.Close()
 	}
+	attempted, consecutive := 0, 0
+	accessLost := false
 	for i, o := range todo {
 		if ctx.Err() != nil {
 			failed++
@@ -180,6 +185,7 @@ func copyFiles(ctx context.Context, c source, files []camera.Original, dest stri
 			fmt.Println("would copy")
 			continue
 		}
+		attempted++
 		n, e := c.Download(ctx, o, root)
 		if errors.Is(e, fs.ErrExist) {
 			conflicts++
@@ -189,16 +195,25 @@ func copyFiles(ctx context.Context, c source, files []camera.Original, dest stri
 		if e != nil {
 			failed++
 			fmt.Println("failed:", e)
-			if ctx.Err() != nil || failed >= 3 {
+			consecutive++
+			accessLost = errors.Is(e, camera.ErrAccess)
+			if ctx.Err() != nil || accessLost || consecutive >= 3 {
 				break
 			}
 			continue
 		}
+		consecutive = 0
 		done++
 		bytes += n
 		fmt.Printf("%d bytes OK\n", n)
 	}
 	fmt.Printf("Transferred: %d (%d bytes)  Skipped: %d  Conflicts: %d  Errors: %d  Elapsed: %s\n", done, bytes, skipped, conflicts, failed, time.Since(start).Round(time.Second))
+	if !dry && attempted < len(todo) {
+		fmt.Printf("Not attempted: %d. Run again to resume.\n", len(todo)-attempted)
+	}
+	if accessLost {
+		return 3
+	}
 	if failed > 0 {
 		return 4
 	}

@@ -37,10 +37,22 @@ func (c *Client) Download(ctx context.Context, o Original, root *os.Root) (int64
 			}
 		}
 		if last = c.refresh(ctx, o); last != nil {
+			if errors.Is(last, ErrAccess) {
+				return 0, last
+			}
 			continue
 		}
 		var n int64
 		n, last = c.fetch(ctx, o, root)
+		if errors.Is(last, errForbidden) {
+			if attempt > 0 {
+				return 0, fmt.Errorf("%w: download still forbidden after renewal (HTTP 403)", ErrAccess)
+			}
+			if err := c.renew(ctx); err != nil {
+				return 0, err
+			}
+			continue
+		}
 		var local *os.PathError
 		if last == nil || errors.As(last, &local) || errors.Is(last, os.ErrExist) {
 			return n, last
@@ -63,6 +75,9 @@ func (c *Client) fetch(ctx context.Context, o Original, root *os.Root) (int64, e
 		return 0, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusForbidden {
+		return 0, errForbidden
+	}
 	size := o.Size
 	if size == 0 {
 		size = resp.ContentLength

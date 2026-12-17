@@ -59,6 +59,7 @@ func (c *Client) headers(r *http.Request) {
 }
 func (c *Client) Close() { c.http.CloseIdleConnections(); c.session = "" }
 func (c *Client) Pair(ctx context.Context) error {
+	c.session = ""
 	ctx, cancel := context.WithTimeout(ctx, sessionWait)
 	defer cancel()
 	host, err := os.Hostname()
