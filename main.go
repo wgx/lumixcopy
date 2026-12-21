@@ -27,7 +27,7 @@ func run() int {
 		flag.PrintDefaults()
 	}
 	flag.Parse()
-	fmt.Println("lumixcopy v0.1.3")
+	fmt.Println("lumixcopy v0.1.4")
 	if *version {
 		return 0
 	}
@@ -38,6 +38,9 @@ func run() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	started := time.Now()
+	if *ip == "" {
+		fmt.Println("Searching for a Lumix camera (up to 8 seconds)...")
+	}
 	d, err := camera.Find(ctx, *ip)
 	if err != nil {
 		return fail(2, err)

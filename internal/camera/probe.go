@@ -30,9 +30,12 @@ func Find(ctx context.Context, ip string) (Device, error) {
 		}
 		return d, nil
 	}
-	ds, err := Discover(ctx, 4*time.Second)
+	ds, err := Discover(ctx, discoveryWait)
 	if err != nil {
 		return Device{}, err
+	}
+	if len(ds) == 0 {
+		return Device{}, fmt.Errorf("no Lumix camera found after %s. Check Remote Shooting & View and Wi-Fi, or use --camera IP", discoveryWait)
 	}
 	if len(ds) != 1 {
 		return Device{}, fmt.Errorf("found %d Lumix devices, specify --camera IP", len(ds))

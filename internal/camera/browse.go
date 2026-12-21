@@ -80,7 +80,45 @@ func (c *Client) browse(ctx context.Context, start, count int) ([]didlItem, int,
 }
 
 func (c *Client) browseOnce(ctx context.Context, start, count int) ([]didlItem, int, error) {
-	body := fmt.Sprintf(browseEnvelope, "*", start, count, "")
+	items, total, err := c.browsePage(ctx, start, count, "0")
+	if err != nil {
+		return nil, 0, err
+	}
+	// The G100D represents each bracket frame as a DIR container at the root.
+	// Browsing a group returns the flat card at the same global offsets.
+	group := ""
+	for _, it := range items {
+		if it.XMLName.Local != "container" {
+			continue
+		}
+		m := titlePattern.FindStringSubmatch(it.Title)
+		if m == nil || it.ID != "0"+m[1]+m[2]+"DIR" {
+			return nil, 0, fmt.Errorf("unrecognised camera group %q", it.Title)
+		}
+		if group == "" {
+			group = it.ID
+		}
+	}
+	if group == "" {
+		return items, total, nil
+	}
+	flat, n, err := c.browsePage(ctx, start, count, group)
+	if err != nil {
+		return nil, 0, err
+	}
+	if n != total || len(flat) != len(items) {
+		return nil, 0, fmt.Errorf("camera group count changed at index %d", start)
+	}
+	for i, it := range items {
+		if flat[i].XMLName.Local != "item" || flat[i].Title != it.Title || flat[i].ID != strings.TrimSuffix(it.ID, "DIR") {
+			return nil, 0, fmt.Errorf("camera group mismatch at index %d", start+i)
+		}
+	}
+	return flat, total, nil
+}
+
+func (c *Client) browsePage(ctx context.Context, start, count int, objectID string) ([]didlItem, int, error) {
+	body := fmt.Sprintf(browseEnvelope, objectID, "*", start, count, "")
 	// Both reference clients hardcode this path on the UPnP port, and it is
 	// the one the camera answered.
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
@@ -140,11 +178,12 @@ func (c *Client) browseOnce(ctx context.Context, start, count int) ([]didlItem, 
 
 // didlItem is one item of a content directory answer.
 type didlItem struct {
-	Class string    `xml:"class"`
-	ID    string    `xml:"id,attr"`
-	Title string    `xml:"title"`
-	Date  string    `xml:"date"`
-	Res   []didlRes `xml:"res"`
+	XMLName xml.Name
+	Class   string    `xml:"class"`
+	ID      string    `xml:"id,attr"`
+	Title   string    `xml:"title"`
+	Date    string    `xml:"date"`
+	Res     []didlRes `xml:"res"`
 }
 
 // didlRes is one file of an item.
@@ -157,10 +196,15 @@ type didlRes struct {
 // parseDIDL turns the content directory's answer into its items.
 func parseDIDL(result string) ([]didlItem, error) {
 	var didl struct {
-		Items []didlItem `xml:"item"`
+		Items []didlItem `xml:",any"`
 	}
 	if err := xml.Unmarshal([]byte(decodeDIDL(result)), &didl); err != nil {
 		return nil, fmt.Errorf("read the card's contents: %w", err)
+	}
+	for _, it := range didl.Items {
+		if it.XMLName.Local != "item" && it.XMLName.Local != "container" {
+			return nil, fmt.Errorf("unexpected listing element %q", it.XMLName.Local)
+		}
 	}
 	return didl.Items, nil
 }
@@ -179,7 +223,7 @@ const browseEnvelope = `<?xml version="1.0" encoding="utf-8"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
   <s:Body>
     <u:Browse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1" xmlns:pana="urn:schemas-panasonic-com:pana">
-      <ObjectID>0</ObjectID>
+      <ObjectID>%s</ObjectID>
       <BrowseFlag>BrowseDirectChildren</BrowseFlag>
       <Filter>%s</Filter>
       <StartingIndex>%d</StartingIndex>

@@ -19,8 +19,9 @@ import (
 
 // The address SSDP listens on and the service a Lumix camera answers for.
 const (
-	ssdpAddr = "239.255.255.250:1900"
-	cdsST    = "urn:schemas-upnp-org:service:ContentDirectory:1"
+	discoveryWait = 8 * time.Second
+	ssdpAddr      = "239.255.255.250:1900"
+	cdsST         = "urn:schemas-upnp-org:service:ContentDirectory:1"
 )
 
 // Device is a camera found on the network.
@@ -46,48 +47,69 @@ func Discover(ctx context.Context, wait time.Duration) ([]Device, error) {
 	if err != nil {
 		return nil, err
 	}
+	return searchSSDP(ctx, conn, dst, wait)
+}
+
+func searchSSDP(ctx context.Context, conn net.PacketConn, dst *net.UDPAddr, wait time.Duration) ([]Device, error) {
 	search := "M-SEARCH * HTTP/1.1\r\n" +
 		"HOST: " + ssdpAddr + "\r\n" +
 		"MAN: \"ssdp:discover\"\r\n" +
 		"MX: 1\r\n" +
 		"ST: " + cdsST + "\r\n\r\n"
 
-	deadline := time.Now().Add(wait)
-	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
-		deadline = d
-	}
-	if err := conn.SetDeadline(deadline); err != nil {
-		return nil, err
-	}
-
-	// Firmware may respond only to the generic search.
-	for _, target := range []string{cdsST, "urn:schemas-upnp-org:device:MediaServer:1", "ssdp:all"} {
-		if _, err := conn.WriteTo([]byte(strings.Replace(search, cdsST, target, 1)), dst); err != nil {
-			return nil, fmt.Errorf("send the search: %w", err)
-		}
-	}
-
 	var found []Device
 	seen := map[string]bool{}
 	buf := make([]byte, 4096)
-	for {
-		n, peer, err := conn.ReadFrom(buf)
-		if err != nil {
-			if ctx.Err() != nil {
-				break
-			}
-			if ne, ok := err.(net.Error); ok && ne.Timeout() {
-				break
-			}
-			return found, err
+
+	// Keep the socket open for late replies to the first search.
+	start := time.Now()
+	for _, offset := range []time.Duration{wait / 2, wait} {
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
-		location := ssdpHeader(string(buf[:n]), "location")
-		ip := locationHost(location)
-		if !validLocation(ip, location) || peer.(*net.UDPAddr).IP.String() != ip || seen[ip] {
-			continue
+		deadline := start.Add(offset)
+		if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
+			deadline = d
 		}
-		seen[ip] = true
-		found = append(found, Device{IP: ip, Location: location})
+		if !time.Now().Before(deadline) {
+			return nil, context.DeadlineExceeded
+		}
+		if err := conn.SetDeadline(deadline); err != nil {
+			return nil, err
+		}
+		// Firmware may respond only to the generic search.
+		for _, target := range []string{cdsST, "urn:schemas-upnp-org:device:MediaServer:1", "ssdp:all"} {
+			if _, err := conn.WriteTo([]byte(strings.Replace(search, cdsST, target, 1)), dst); err != nil {
+				return nil, fmt.Errorf("send the search: %w", err)
+			}
+		}
+
+		for {
+			n, peer, err := conn.ReadFrom(buf)
+			if err != nil {
+				if ctx.Err() != nil {
+					break
+				}
+				if ne, ok := err.(net.Error); ok && ne.Timeout() {
+					break
+				}
+				return found, err
+			}
+			location := ssdpHeader(string(buf[:n]), "location")
+			ip := locationHost(location)
+			if !validLocation(ip, location) || peer.(*net.UDPAddr).IP.String() != ip || seen[ip] {
+				continue
+			}
+			seen[ip] = true
+			found = append(found, Device{IP: ip, Location: location})
+		}
+
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if len(found) > 0 || deadline.Before(start.Add(offset)) {
+			break
+		}
 	}
 	return found, nil
 }

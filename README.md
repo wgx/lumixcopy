@@ -1,6 +1,6 @@
 # ⚠️ No Warranty: this is experimental and no claims are made about its suitability or safety. If this mangles your photos, there is no recourse.
 
-# lumixcopy v0.1.3
+# lumixcopy v0.1.4
 
 ![lumixcopy](https://github.com/wgx/lumixcopy/blob/08526ed16dfbc730ea4826d3017bdd5b2bb2f769/internal/lumixcopy.jpg)
 
@@ -47,7 +47,7 @@ Put options before the destination. Use the parent of DCIM on a local NTFS volum
 
 ## Finding the camera
 
-**DHCP can change the camera address between runs.** Without `--camera`, lumixcopy searches afresh for four seconds using SSDP multicast (239.255.255.250, UDP port 1900). It checks that each advertised address matches the responding device. When one candidate is found, lumixcopy reads the device description and verifies the DC-G100D model before requesting access. No fixed address or DHCP reservation is needed.
+**DHCP can change the camera address between runs.** Without `--camera`, lumixcopy searches afresh for up to eight seconds using SSDP multicast (239.255.255.250, UDP port 1900). If no camera replies in the first four seconds, it sends another search and listens for four more seconds. The address number does not affect discovery time. It checks that each advertised address matches the responding device. When one candidate is found, lumixcopy reads the device description and verifies the DC-G100D model before requesting access. No fixed address or DHCP reservation is needed.
 
 If no camera appears, check the camera mode above and make sure both devices can communicate on the same local network. Guest Wi-Fi or multicast filtering may block discovery. If discovery fails or several cameras respond, use `--camera` with the current private IPv4 address from your router. This skips discovery. Update the address if it changes, or omit the option. If the address changes mid-copy, reconnect and rerun the command to resume.
 
